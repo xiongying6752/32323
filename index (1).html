@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FPS 射擊訓練場</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background-color: #222; /* 改為深色背景更有射擊感 */
+            color: white;
+            overflow: hidden;
+        }
+
+        #game-controls {
+            display: flex;
+            gap: 30px;
+            margin-bottom: 15px;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 10px 30px;
+            border-radius: 50px;
+        }
+
+        #start-button, #restart-button {
+            padding: 12px 25px;
+            font-size: 1.1em;
+            cursor: pointer;
+            background-color: #e63946;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-weight: bold;
+            transition: transform 0.2s, background-color 0.3s;
+        }
+
+        #start-button:hover {
+            background-color: #ff4d5a;
+            transform: scale(1.05);
+        }
+
+        #time-display, #score-display {
+            font-size: 1.4em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+
+        /* 遊戲區域 */
+        #game-container {
+            width: 800px;
+            height: 500px;
+            background: radial-gradient(circle, #3a3a3a, #1a1a1a);
+            border: 4px solid #444;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 0 30px rgba(0,0,0,0.8);
+            cursor: crosshair; /* 變換成準星 */
+        }
+
+        /* 靶標設計：改成更像標靶 */
+        #target {
+            width: 60px;
+            height: 60px;
+            background: radial-gradient(circle, red 10%, white 10%, white 30%, red 30%, red 50%, white 50%, white 70%, red 70%);
+            border-radius: 50%;
+            position: absolute;
+            cursor: crosshair;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            transition: transform 0.05s;
+        }
+
+        #target:active {
+            transform: scale(0.8); /* 點擊時縮小一下 */
+        }
+
+        /* 擊中閃光效果 */
+        .flash {
+            position: absolute;
+            width: 100px;
+            height: 100px;
+            background: rgba(255, 255, 200, 0.4);
+            border-radius: 50%;
+            pointer-events: none;
+            animation: flash-anim 0.1s forwards;
+        }
+
+        @keyframes flash-anim {
+            from { opacity: 1; transform: scale(0.5); }
+            to { opacity: 0; transform: scale(1.5); }
+        }
+
+        #game-over-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.85);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <div id="game-controls">
+        <button id="start-button">開始射擊</button>
+        <div id="time-display">剩餘時間: 30s</div>
+        <div id="score-display">擊落數: 0</div>
+    </div>
+
+    <div id="game-container">
+        <div id="target" class="hidden"></div>
+        
+        <div id="game-over-overlay" class="hidden">
+            <h2 style="font-size: 3em; color: #e63946;">任務結束</h2>
+            <p style="font-size: 1.5em;">你的戰績: <span id="final-score">0</span></p>
+            <button id="restart-button">重新挑戰</button>
+        </div>
+    </div>
+
+    <script>
+        const gameContainer = document.getElementById('game-container');
+        const target = document.getElementById('target');
+        const scoreDisplay = document.getElementById('score-display');
+        const timeDisplay = document.getElementById('time-display');
+        const startButton = document.getElementById('start-button');
+        const gameOverOverlay = document.getElementById('game-over-overlay');
+        const finalScoreDisplay = document.getElementById('final-score');
+        const restartButton = document.getElementById('restart-button');
+
+        let score = 0;
+        let timeLeft = 30;
+        let gameInterval;
+        let gameStarted = false;
+
+        // 隨機位置
+        function moveTarget() {
+            const maxX = gameContainer.clientWidth - 60;
+            const maxY = gameContainer.clientHeight - 60;
+            target.style.left = Math.floor(Math.random() * maxX) + 'px';
+            target.style.top = Math.floor(Math.random() * maxY) + 'px';
+        }
+
+        // 擊中閃光
+        function createFlash(x, y) {
+            const flash = document.createElement('div');
+            flash.className = 'flash';
+            flash.style.left = (x - 50) + 'px';
+            flash.style.top = (y - 50) + 'px';
+            gameContainer.appendChild(flash);
+            setTimeout(() => flash.remove(), 100);
+        }
+
+        function startGame() {
+            score = 0;
+            timeLeft = 30;
+            gameStarted = true;
+            scoreDisplay.textContent = `擊落數: ${score}`;
+            timeDisplay.textContent = `剩餘時間: ${timeLeft}s`;
+            
+            gameOverOverlay.classList.add('hidden');
+            startButton.classList.add('hidden');
+            target.classList.remove('hidden');
+            
+            moveTarget();
+
+            gameInterval = setInterval(() => {
+                timeLeft--;
+                timeDisplay.textContent = `剩餘時間: ${timeLeft}s`;
+                if (timeLeft <= 0) endGame();
+            }, 1000);
+        }
+
+        function endGame() {
+            gameStarted = false;
+            clearInterval(gameInterval);
+            target.classList.add('hidden');
+            finalScoreDisplay.textContent = score;
+            gameOverOverlay.classList.remove('hidden');
+            startButton.classList.remove('hidden');
+            startButton.textContent = "再次出陣";
+        }
+
+        // 射擊事件
+        gameContainer.addEventListener('mousedown', (e) => {
+            if (!gameStarted) return;
+
+            // 產生擊中閃光
+            const rect = gameContainer.getBoundingClientRect();
+            createFlash(e.clientX - rect.left, e.clientY - rect.top);
+        });
+
+        target.addEventListener('mousedown', (e) => {
+            if (gameStarted) {
+                score++;
+                scoreDisplay.textContent = `擊落數: ${score}`;
+                moveTarget();
+                e.stopPropagation(); // 防止觸發容器的閃光重複
+            }
+        });
+
+        startButton.addEventListener('click', startGame);
+        restartButton.addEventListener('click', startGame);
+    </script>
+</body>
+</html>
